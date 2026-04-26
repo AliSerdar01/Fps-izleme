@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Performans Monitörü</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;600;900&display=swap');
+
+  :root {
+    --bg: #080c12;
+    --panel: #0d1420;
+    --border: #1a2840;
+    --accent: #00e5ff;
+    --warn: #ff9100;
+    --danger: #ff1744;
+    --green: #00e676;
+    --text: #b0bec5;
+    --glow: 0 0 12px rgba(0,229,255,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* FPS Card */
+  .fps-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .fps-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 3s linear infinite;
+  }
+
+  @keyframes scan {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .card-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text);
+    opacity: 0.6;
+    margin-bottom: 8px;
+  }
+
+  .fps-display {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .fps-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 72px;
+    line-height: 1;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,229,255,0.5);
+    transition: color 0.3s;
+  }
+
+  .fps-unit {
+    font-size: 20px;
+    font-weight: 300;
+    color: var(--text);
+    opacity: 0.5;
+  }
+
+  /* FPS Chart */
+  .fps-chart {
+    height: 60px;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    margin-bottom: 12px;
+  }
+
+  .fps-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    opacity: 0.4;
+    transition: height 0.3s ease, opacity 0.3s;
+    min-width: 4px;
+  }
+
+  .fps-bar.current {
+    opacity: 1;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .fps-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .fps-stat span { color: var(--accent); }
+
+  /* Temperature Section */
+  .temp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .temp-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .temp-card.warn { border-color: rgba(255,145,0,0.5); }
+  .temp-card.danger { border-color: rgba(255,23,68,0.5); }
+
+  .temp-icon {
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+
+  .temp-name {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 4px;
+  }
+
+  .temp-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 32px;
+    line-height: 1;
+    font-weight: 700;
+    transition: color 0.3s, text-shadow 0.3s;
+  }
+
+  .temp-value.normal { color: var(--green); text-shadow: 0 0 15px rgba(0,230,118,0.4); }
+  .temp-value.warn { color: var(--warn); text-shadow: 0 0 15px rgba(255,145,0,0.4); }
+  .temp-value.danger { color: var(--danger); text-shadow: 0 0 15px rgba(255,23,68,0.5); animation: flicker 0.5s infinite; }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  .temp-unit { font-size: 14px; opacity: 0.6; }
+
+  /* Thermometer bar */
+  .thermo-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .thermo-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s ease, background 0.3s;
+  }
+
+  /* System Stats */
+  .sys-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .sys-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .sys-row:last-child { border-bottom: none; }
+
+  .sys-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    opacity: 0.6;
+    width: 50px;
+    flex-shrink: 0;
+  }
+
+  .sys-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .sys-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease, background 0.5s;
+  }
+
+  .sys-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    width: 38px;
+    text-align: right;
+    color: var(--accent);
+  }
+
+  /* Alert banner */
+  .alert-banner {
+    background: rgba(255,23,68,0.1);
+    border: 1px solid rgba(255,23,68,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--danger);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    animation: slideIn 0.3s ease;
+  }
+
+  .alert-banner.visible { display: flex; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Info note */
+  .info-note {
+    font-size: 10px;
+    opacity: 0.3;
+    text-align: center;
+    line-height: 1.6;
+    padding: 8px;
+  }
+
+  /* Refresh indicator */
+  .refresh-ring {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Gauge */
+  .gauge-container { text-align: center; margin-bottom: 16px; }
+  svg.gauge { overflow: visible; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="logo">⚡ PerfMon</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="refresh-ring"></div>
+      <div class="status-dot"></div>
+    </div>
+  </div>
+
+  <!-- Alert -->
+  <div class="alert-banner" id="alertBanner">
+    <span>⚠️</span>
+    <span id="alertText">Yüksek sıcaklık tespit edildi!</span>
+  </div>
+
+  <!-- FPS Card -->
+  <div class="fps-card">
+    <div class="card-label">Kare Hızı (FPS)</div>
+    <div class="fps-display">
+      <div class="fps-value" id="fpsValue">--</div>
+      <div class="fps-unit">fps</div>
+    </div>
+    <div class="fps-chart" id="fpsChart"></div>
+    <div class="fps-stats">
+      <span>MIN: <span id="fpsMin">--</span></span>
+      <span>ORT: <span id="fpsAvg">--</span></span>
+      <span>MAX: <span id="fpsMax">--</span></span>
+    </div>
+  </div>
+
+  <!-- Temperature Cards -->
+  <div class="temp-grid">
+    <div class="temp-card" id="cpuCard">
+      <div class="temp-icon">🔥</div>
+      <div class="temp-name">CPU</div>
+      <div style="display:flex;align-items:baseline;gap:4px">
+        <div class="temp-value normal" id="cpuTemp">--</div>
+        <div class="temp-unit">°C</div>
+      </div>
+      <div class="thermo-bar"><div class="thermo-fill" id="cpuBar" style="width:0%"></div></div>
+    </div>
+    <div class="temp-card" id="gpuCard">
+      <div class="temp-icon">🎮</div>
+      <div class="temp-name">GPU</div>
+      <div style="display:flex;align-items:baseline;gap:4px">
+        <div class="temp-value normal" id="gpuTemp">--</div>
+        <div class="temp-unit">°C</div>
+      </div>
+      <div class="thermo-bar"><div class="thermo-fill" id="gpuBar" style="width:0%"></div></div>
+    </div>
+    <div class="temp-card" id="batCard">
+      <div class="temp-icon">🔋</div>
+      <div class="temp-name">Batarya</div>
+      <div style="display:flex;align-items:baseline;gap:4px">
+        <div class="temp-value normal" id="batTemp">--</div>
+        <div class="temp-unit">°C</div>
+      </div>
+      <div class="thermo-bar"><div class="thermo-fill" id="batBar" style="width:0%"></div></div>
+    </div>
+    <div class="temp-card" id="ambCard">
+      <div class="temp-icon">🌡️</div>
+      <div class="temp-name">Ortam</div>
+      <div style="display:flex;align-items:baseline;gap:4px">
+        <div class="temp-value normal" id="ambTemp">--</div>
+        <div class="temp-unit">°C</div>
+      </div>
+      <div class="thermo-bar"><div class="thermo-fill" id="ambBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- System Stats -->
+  <div class="sys-card">
+    <div class="card-label" style="margin-bottom:8px">Sistem Kaynakları</div>
+    <div class="sys-row">
+      <div class="sys-label">CPU</div>
+      <div class="sys-bar-wrap"><div class="sys-bar-fill" id="cpuLoad" style="width:0%;background:var(--accent)"></div></div>
+      <div class="sys-val" id="cpuLoadVal">--%</div>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label">RAM</div>
+      <div class="sys-bar-wrap"><div class="sys-bar-fill" id="ramLoad" style="width:0%;background:var(--green)"></div></div>
+      <div class="sys-val" id="ramLoadVal">--%</div>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label">GPU</div>
+      <div class="sys-bar-wrap"><div class="sys-bar-fill" id="gpuLoad" style="width:0%;background:var(--warn)"></div></div>
+      <div class="sys-val" id="gpuLoadVal">--%</div>
+    </div>
+    <div class="sys-row">
+      <div class="sys-label">Batarya</div>
+      <div class="sys-bar-wrap"><div class="sys-bar-fill" id="batLevel" style="width:0%;background:var(--green)"></div></div>
+      <div class="sys-val" id="batLevelVal">--%</div>
+    </div>
+  </div>
+
+  <div class="info-note">
+    ⚠ Mobil tarayıcılar gerçek sıcaklık sensör verisine erişim izni vermemektedir.<br>
+    Görüntülenen değerler simüle edilmiş verilerdir.<br>
+    Gerçek veri için telefon üretici uygulamasını kullanın.
+  </div>
+
+</div>
+
+<script>
+  // --- FPS Tracking (real via requestAnimationFrame) ---
+  let frameCount = 0;
+  let lastTime = performance.now();
+  let fps = 0;
+  const fpsHistory = new Array(30).fill(0);
+  let fpsMin = 999, fpsMax = 0, fpsSum = 0, fpsSamples = 0;
+
+  function trackFPS(now) {
+    frameCount++;
+    const elapsed = now - lastTime;
+    if (elapsed >= 500) {
+      fps = Math.round((frameCount / elapsed) * 1000);
+      frameCount = 0;
+      lastTime = now;
+      updateFPS(fps);
+    }
+    requestAnimationFrame(trackFPS);
+  }
+  requestAnimationFrame(trackFPS);
+
+  function updateFPS(val) {
+    fpsHistory.shift();
+    fpsHistory.push(val);
+
+    fpsMin = Math.min(fpsMin, val);
+    fpsMax = Math.max(fpsMax, val);
+    fpsSum += val; fpsSamples++;
+
+    const el = document.getElementById('fpsValue');
+    el.textContent = val;
+    el.style.color = val >= 55 ? 'var(--green)' : val >= 30 ? 'var(--warn)' : 'var(--danger)';
+    el.style.textShadow = val >= 55 ? '0 0 30px rgba(0,230,118,0.5)' :
+                          val >= 30 ? '0 0 30px rgba(255,145,0,0.5)' :
+                                      '0 0 30px rgba(255,23,68,0.6)';
+
+    document.getElementById('fpsMin').textContent = fpsMin === 999 ? '--' : fpsMin;
+    document.getElementById('fpsMax').textContent = fpsMax;
+    document.getElementById('fpsAvg').textContent = Math.round(fpsSum / fpsSamples);
+
+    renderFPSChart();
+  }
+
+  function renderFPSChart() {
+    const chart = document.getElementById('fpsChart');
+    const maxFPS = Math.max(...fpsHistory, 1);
+    chart.innerHTML = '';
+    fpsHistory.forEach((v, i) => {
+      const bar = document.createElement('div');
+      bar.className = 'fps-bar' + (i === fpsHistory.length - 1 ? ' current' : '');
+      const pct = Math.max(2, (v / maxFPS) * 100);
+      bar.style.height = pct + '%';
+      const color = v >= 55 ? 'var(--green)' : v >= 30 ? 'var(--warn)' : 'var(--danger)';
+      bar.style.background = color;
+      if (i === fpsHistory.length - 1) bar.style.boxShadow = `0 0 8px ${color}`;
+      chart.appendChild(bar);
+    });
+  }
+
+  // --- Simulated Temperature & System Data ---
+  // Base "realistic" values that drift slowly
+  let simState = {
+    cpuTemp: 42,
+    gpuTemp: 38,
+    batTemp: 33,
+    ambTemp: 26,
+    cpuLoad: 35,
+    ramLoad: 52,
+    gpuLoad: 28,
+    batLevel: 78,
+  };
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+
+  function drift(val, target, speed, noise) {
+    const n = (Math.random() - 0.5) * noise;
+    return lerp(val + n, target, speed);
+  }
+
+  let tick = 0;
+  function simulateTelemetry() {
+    tick++;
+
+    // Simulate load changes every ~5s
+    if (tick % 10 === 0) {
+      simState.cpuLoad = clamp(simState.cpuLoad + (Math.random() - 0.45) * 15, 5, 98);
+      simState.gpuLoad = clamp(simState.gpuLoad + (Math.random() - 0.45) * 12, 5, 95);
+      simState.ramLoad = clamp(simState.ramLoad + (Math.random() - 0.5) * 5, 30, 92);
+      simState.batLevel = clamp(simState.batLevel - Math.random() * 0.3, 5, 100);
+    }
+
+    // Temps follow load
+    const cpuTgt = 28 + simState.cpuLoad * 0.52;
+    const gpuTgt = 25 + simState.gpuLoad * 0.55;
+    const batTgt = 28 + (100 - simState.batLevel) * 0.12 + simState.cpuLoad * 0.05;
+
+    simState.cpuTemp = clamp(drift(simState.cpuTemp, cpuTgt, 0.08, 1.2), 25, 95);
+    simState.gpuTemp = clamp(drift(simState.gpuTemp, gpuTgt, 0.07, 1.0), 25, 92);
+    simState.batTemp = clamp(drift(simState.batTemp, batTgt, 0.05, 0.6), 22, 55);
+    simState.ambTemp = clamp(drift(simState.ambTemp, 25, 0.02, 0.3), 18, 35);
+
+    updateUI();
+  }
+
+  function getTempClass(v, warn, danger) {
+    if (v >= danger) return 'danger';
+    if (v >= warn) return 'warn';
+    return 'normal';
+  }
+
+  function getBarColor(cls) {
+    if (cls === 'danger') return 'var(--danger)';
+    if (cls === 'warn') return 'var(--warn)';
+    return 'var(--green)';
+  }
+
+  function setTemp(id, barId, cardId, val, warn, danger) {
+    const cls = getTempClass(val, warn, danger);
+    const el = document.getElementById(id);
+    el.textContent = Math.round(val);
+    el.className = `temp-value ${cls}`;
+
+    const card = document.getElementById(cardId);
+    card.className = `temp-card ${cls === 'normal' ? '' : cls}`;
+
+    const bar = document.getElementById(barId);
+    const pct = Math.min(100, ((val - 20) / (danger + 10 - 20)) * 100);
+    bar.style.width = pct + '%';
+    bar.style.background = getBarColor(cls);
+  }
+
+  function setLoad(barId, valId, val, color) {
+    document.getElementById(barId).style.width = val + '%';
+    document.getElementById(valId).textContent = Math.round(val) + '%';
+    const bar = document.getElementById(barId);
+    if (val > 80) bar.style.background = 'var(--danger)';
+    else if (val > 60) bar.style.background = 'var(--warn)';
+    else bar.style.background = color;
+  }
+
+  function updateUI() {
+    setTemp('cpuTemp', 'cpuBar', 'cpuCard', simState.cpuTemp, 70, 85);
+    setTemp('gpuTemp', 'gpuBar', 'gpuCard', simState.gpuTemp, 75, 88);
+    setTemp('batTemp', 'batBar', 'batCard', simState.batTemp, 40, 48);
+    setTemp('ambTemp', 'ambBar', 'ambCard', simState.ambTemp, 32, 40);
+
+    setLoad('cpuLoad', 'cpuLoadVal', simState.cpuLoad, 'var(--accent)');
+    setLoad('ramLoad', 'ramLoadVal', simState.ramLoad, 'var(--green)');
+    setLoad('gpuLoad', 'gpuLoadVal', simState.gpuLoad, 'var(--warn)');
+    setLoad('batLevel', 'batLevelVal', simState.batLevel, 'var(--green)');
+
+    // Alert logic
+    const isHot = simState.cpuTemp >= 85 || simState.gpuTemp >= 88 || simState.batTemp >= 48;
+    const banner = document.getElementById('alertBanner');
+    const alertText = document.getElementById('alertText');
+    if (isHot) {
+      banner.classList.add('visible');
+      if (simState.batTemp >= 48) alertText.textContent = '🔋 Batarya aşırı ısınıyor! Şarjı çıkarın.';
+      else if (simState.cpuTemp >= 85) alertText.textContent = '🔥 CPU sıcaklığı kritik seviyede!';
+      else alertText.textContent = '🎮 GPU sıcaklığı yüksek!';
+    } else {
+      banner.classList.remove('visible');
+    }
+  }
+
+  // Battery API (real data if available)
+  if ('getBattery' in navigator) {
+    navigator.getBattery().then(bat => {
+      simState.batLevel = bat.level * 100;
+      bat.addEventListener('levelchange', () => { simState.batLevel = bat.level * 100; });
+    });
+  }
+
+  // Start simulation
+  setInterval(simulateTelemetry, 500);
+  simulateTelemetry();
+
+  // Init chart
+  renderFPSChart();
+</script>
+</body>
+</html>
